@@ -5,10 +5,10 @@ import { field, primary } from './sign-in'
 import { send } from './api'
 import type { Account, Doc, Entry } from './ledger-model'
 
-type Props = { kind: 'account'; item: Account } | { kind: 'doc'; item: Doc } | { kind: 'entry'; item: Entry }
+type Props = { noEdit?: boolean } & ({ kind: 'account'; item: Account } | { kind: 'doc'; item: Doc } | { kind: 'entry'; item: Entry })
 const icon = 'grid size-10 place-items-center rounded-lg border border-line bg-white text-muted'
 
-export function Actions({ kind, item }: Props) {
+export function Actions({ kind, item, noEdit }: Props) {
   const [mode, setMode] = useState<'edit' | 'delete'>()
   const [error, setError] = useState('')
   const v = item as unknown as Record<string, string | number>
@@ -24,7 +24,7 @@ export function Actions({ kind, item }: Props) {
   }
   const submit = (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); void run(Object.fromEntries(new FormData(e.currentTarget))) }
   return <span className="inline-flex gap-1">
-    <button type="button" className={icon} aria-label="Edit" onClick={() => setMode('edit')}><Pencil size={16}/></button>
+    <button type="button" hidden={noEdit} className={noEdit ? 'hidden' : icon} aria-label="Edit" onClick={() => setMode('edit')}><Pencil size={16}/></button>
     <button type="button" className={icon} aria-label="Delete" onClick={() => setMode('delete')}><Trash2 size={16}/></button>
     {mode && <Dialog title={mode === 'edit' ? 'Edit' : 'Delete'} onClose={close}>
       <form className="grid gap-4 text-left text-sm" onSubmit={submit}>

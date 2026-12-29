@@ -3,11 +3,12 @@ import { Archive, ArrowDownLeft, ArrowRight, ArrowUpRight, Banknote, BookOpen, C
 import { balances, categories, typeLabel, dateKey, money, prettyDate, type Account, type Entry, type LedgerData } from './ledger-model'
 import { Brand } from './brand'
 import Parties from './parties'
+import Items from './items'
 import { Actions } from './actions'
 import { AccountFields, AccountPicker } from './forms'
 import { field, primary, secondary, send } from './sign-in'
 
-const nav = [{ title: 'Overview', icon: LayoutDashboard }, { title: 'Vendors', icon: Wallet }, { title: 'Customers', icon: Wallet }, { title: 'Accounts', icon: Wallet }, { title: 'Transactions', icon: List }, { title: 'Reports', icon: FileText }] as const
+const nav = [{ title: 'Overview', icon: LayoutDashboard }, { title: 'Vendors', icon: Wallet }, { title: 'Customers', icon: Wallet }, { title: 'Items', icon: Wallet }, { title: 'Accounts', icon: Wallet }, { title: 'Transactions', icon: List }, { title: 'Reports', icon: FileText }] as const
 type Tab = typeof nav[number]['title']
 type Modal = { kind: 'account' | 'entry' } | { kind: 'archive'; account: Account }
 const box = 'min-w-0 rounded-2xl border border-line bg-white'
@@ -103,7 +104,7 @@ export default function Dashboard({ data, today }: { data: LedgerData; today: st
     </aside>
     <div className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-8 sm:py-8 lg:px-10">
       <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
-        <div><div className="mb-3 flex items-center gap-2 text-sm font-bold text-muted"><CalendarDays size={16}/>{prettyDate(today)}</div><h1 className="font-display text-[clamp(36px,4vw,56px)] leading-tight tracking-[-.035em]">{title}</h1><p className="mt-2 text-base text-muted">{{ Overview: 'Live cash, bank, vendor and customer balances.', Vendors: 'Vendors, their bills and payments.', Customers: 'Customers, their invoices and receipts.', Accounts: 'Manage customers, vendors, banks, expenses, and other accounts.', Transactions: 'Review entries and running balances by account.', Reports: 'Prepare a branded statement to share with your partners.' }[tab]}</p></div>
+        <div><div className="mb-3 flex items-center gap-2 text-sm font-bold text-muted"><CalendarDays size={16}/>{prettyDate(today)}</div><h1 className="font-display text-[clamp(36px,4vw,56px)] leading-tight tracking-[-.035em]">{title}</h1><p className="mt-2 text-base text-muted">{{ Overview: 'Live cash, bank, vendor and customer balances.', Vendors: 'Vendors, their bills and payments.', Items: 'Your items, their rates and monthly purchases.', Customers: 'Customers, their invoices and receipts.', Accounts: 'Manage customers, vendors, banks, expenses, and other accounts.', Transactions: 'Review entries and running balances by account.', Reports: 'Prepare a branded statement to share with your partners.' }[tab]}</p></div>
         {(tab === 'Accounts' || tab === 'Transactions') && <button className={primary} onClick={() => open({ kind: tab === 'Accounts' || !active.length ? 'account' : 'entry' })}><Plus size={18}/>{tab === 'Accounts' || !active.length ? 'Add account' : 'New transaction'}</button>}
       </header>
       {notice && <p role="status" className="mb-4 rounded-lg bg-[#e8f0e5] p-3 text-sm font-semibold text-[#20563b]">{notice}</p>}
@@ -127,6 +128,7 @@ export default function Dashboard({ data, today }: { data: LedgerData; today: st
             {!list.length && <p className="mt-2 text-sm text-muted">No expenses yet.</p>}</section>
         })()}
       </div>}
+      {tab === 'Items' && <Items data={data} today={today}/>}
       {(tab === 'Vendors' || tab === 'Customers') && <Parties key={tab} kind={tab === 'Vendors' ? 'Vendor' : 'Customer'} data={data} today={today} selected={accountId} onSelect={setAccountId}/>}
       {tab === 'Accounts' && <section className={box}>
         <div className="flex flex-wrap items-center gap-3 p-4">

@@ -1,6 +1,6 @@
 // Temporary stand-in for your backend. Replace load() and send() with real API calls.
 // Money is stored in paisa (integer), as in the original project.
-import { dateKey, minorUnits, type LedgerData, type Category } from './ledger-model'
+import { dateKey, minorUnits, type Line, type LedgerData, type Category } from './ledger-model'
 
 const KEY = 'shadani-ui-3'
 type State = LedgerData & { signedIn: boolean }
@@ -8,6 +8,7 @@ const today = dateKey(new Date())
 const sample: State = {
   signedIn: false,
   docs: [],
+  items: [],
   accounts: [
     { id: 'c1', name: 'Cash in Hand', category: 'Cash', opening: 5000000, archived: false },
     { id: 'a1', name: 'Ali General Store', category: 'Customer', opening: 1500000, archived: false },
@@ -24,6 +25,7 @@ const sample: State = {
 export function load(): State {
   try {
     const s: State = JSON.parse(localStorage.getItem(KEY) || '')
+    s.items ??= []
     // Link the two halves of payments saved by the earlier version
     s.entries.forEach((e, i) => { const other = s.entries[i + 1]; if (e.via && !e.ref && other) e.ref = other.ref = e.id })
     return s
@@ -35,7 +37,25 @@ export const subscribe = (fn: () => void) => { listener = fn }
 export async function send(data: Record<string, unknown>) {
   const s = load()
   const text = (v: unknown) => String(v ?? '').trim()
-  if (data.action === 'sign-in') s.signedIn = true
+  let items: Line[] | undefined
+  if (data.lines !== undefined) {
+    items = JSON.parse(text(data.lines)) as Line[]
+    if (!items.length || items.some(l => !(l.qty > 0) || !(l.rate > 0))) throw new Error('Add at least one item with quantity and rate.')
+    data.amount = (items.reduce((t, l) => t + Math.round(l.qty * l.rate), 0) / 100).toFixed(2)
+    data.description = text(data.description) || items.map(l => l.name).join(', ')
+  }
+  if (data.action === 'item') {
+    const name = text(data.name), rate = minorUnits(text(data.rate))
+    if (!name || !rate || rate <= 0) throw new Error('Enter the item name and price.')
+    if (s.items.some(i => i.id !== data.id && i.name.toLowerCase() === name.toLowerCase())) throw new Error('This item already exists.')
+    const item = { id: text(data.id), name, unit: text(data.unit), rate }
+    const n = s.items.findIndex(i => i.id === item.id)
+    if (n < 0) s.items.push(item)
+    else s.items[n] = item
+  } else if (data.action === 'delete-item') {
+    if (s.docs.some(d => d.items?.some(l => l.item === data.id))) throw new Error('This item is used in a bill, so it cannot be deleted.')
+    s.items = s.items.filter(i => i.id !== data.id)
+  } else if (data.action === 'sign-in') s.signedIn = true
   else if (data.action === 'sign-out') s.signedIn = false
   else if (data.action === 'account') s.accounts.push({ id: crypto.randomUUID(), name: text(data.name), category: text(data.category) as Category, opening: minorUnits(text(data.opening) || '0') ?? 0, archived: false, head: text(data.head), branch: text(data.branch), city: text(data.city), phone: text(data.phone), address: text(data.address), company: text(data.company), email: text(data.email) })
   else if (data.action === 'update-account') {
@@ -52,7 +72,7 @@ export async function send(data: Record<string, unknown>) {
     if (!amount || amount <= 0 || amount < paid) throw new Error('Amount cannot be less than what is already paid.')
     if (s.docs.some(o => o.id !== d.id && o.party === d.party && o.number === number)) throw new Error('This number is already used.')
     if (text(data.due) < text(data.date)) throw new Error('Due date cannot be before the date.')
-    Object.assign(d, { number, amount, date: text(data.date), due: text(data.due), description: text(data.description) })
+    Object.assign(d, { items: items ?? d.items, number, amount, date: text(data.date), due: text(data.due), description: text(data.description) })
     s.entries.filter(e => e.doc === d.id && !e.ref && e.account === d.party).forEach(e => Object.assign(e, { date: d.date, amount, description: `${number}: ${d.description}` }))
   } else if (data.action === 'delete-doc') {
     s.docs = s.docs.filter(d => d.id !== data.id)
@@ -74,7 +94,8 @@ export async function send(data: Record<string, unknown>) {
     if (text(data.due) < text(data.date)) throw new Error('Due date cannot be before the bill or invoice date.')
     if (s.docs.some(d => d.party === party && d.number === number)) throw new Error('This number is already used.')
     const id = crypto.randomUUID(), date = text(data.date), description = text(data.description)
-    s.docs.push({ id, party, number, date, due: text(data.due), description, amount })
+    s.docs.push({ id, party, number, date, due: text(data.due), description, amount, items })
+    items?.forEach(l => s.items.forEach(i => { if (i.id === l.item) i.rate = l.rate }))
     s.entries.push({ id: crypto.randomUUID(), account: party, date, description: `${number}: ${description}`, amount, doc: id })
   } else if (data.action === 'pay') {
     const d = s.docs.find(x => x.id === data.doc), via = s.accounts.find(x => x.id === data.via), amount = minorUnits(text(data.amount))

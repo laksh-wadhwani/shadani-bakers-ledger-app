@@ -6,8 +6,9 @@ import { field, primary, secondary } from './sign-in'
 import { send } from './api'
 import { printDoc, printStatement } from './pdf'
 import { Actions } from './actions'
+import { BillLines } from './items'
 
-type Modal = { kind: 'party' } | { kind: 'doc' } | { kind: 'pay'; doc: Doc }
+type Modal = { kind: 'party' } | { kind: 'doc'; doc?: Doc } | { kind: 'pay'; doc: Doc }
 const label = 'grid gap-1.5 font-bold'
 const box = 'rounded-2xl border border-line bg-white p-5'
 
@@ -30,7 +31,7 @@ export default function Parties({ kind, data, today, selected, onSelect }: { kin
     const fields = Object.fromEntries(new FormData(event.currentTarget))
     try {
       if (modal?.kind === 'party') await send({ ...fields, action: 'account' })
-      else if (modal?.kind === 'doc') await send({ ...fields, action: 'doc', party: party!.id })
+      else if (modal?.kind === 'doc') await send({ ...fields, action: modal.doc ? 'update-doc' : 'doc', id: modal.doc?.id, party: party!.id })
       else if (modal?.kind === 'pay') await send({ ...fields, action: 'pay', doc: modal.doc.id })
       close()
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not save.') }
@@ -51,8 +52,8 @@ export default function Parties({ kind, data, today, selected, onSelect }: { kin
         const left = due(d), paid = paymentsOf(d)
         const status = left <= 0 ? 'Paid' : paid.length ? 'Partially paid' : d.due < today ? 'Overdue' : 'Unpaid'
         return <section key={d.id} className={box}>
-          <div className="flex flex-wrap justify-between gap-2"><b>{noun} {d.number}</b><span className={`rounded-full px-3 py-1 text-sm font-bold ${left <= 0 ? 'bg-[#e8f0e5] text-[#20563b]' : 'bg-[#f6eddb] text-[#785019]'}`}>{status}</span></div><div className="mt-2 flex justify-end"><Actions kind="doc" item={d}/></div>
-          <p className="text-sm">{d.description}</p><p className="text-sm text-muted">Date {prettyDate(d.date)} · Due {prettyDate(d.due)}</p>
+          <div className="flex flex-wrap justify-between gap-2"><b>{noun} {d.number}</b><span className={`rounded-full px-3 py-1 text-sm font-bold ${left <= 0 ? 'bg-[#e8f0e5] text-[#20563b]' : 'bg-[#f6eddb] text-[#785019]'}`}>{status}</span></div><div className="mt-2 flex justify-end">{d.items && <button className={secondary} onClick={() => setModal({ kind: 'doc', doc: d })}>Edit bill</button>}<Actions kind="doc" item={d} noEdit={!!d.items}/></div>
+          <p className="text-sm">{d.description}</p>{d.items?.map((l, n) => <p key={n} className="text-sm">{l.name}: {l.qty} {l.unit} × {money(l.rate)} = {money(Math.round(l.qty * l.rate))}</p>)}<p className="text-sm text-muted">Date {prettyDate(d.date)} · Due {prettyDate(d.due)}</p>
           <p className="mt-2 font-bold">Amount {money(d.amount)} · Remaining {money(left)}</p>
           {paid.map(e => <p key={e.id} className="mt-1 flex flex-wrap items-center gap-2 text-sm">{money(-e.amount)} {vendor ? 'paid from' : 'received in'} {nameOf(e.via)} on {prettyDate(e.date)}
             {!vendor && <button className="font-bold underline" onClick={() => void printDoc(party, d, data, true)}>Receipt PDF</button>}<Actions kind="entry" item={e}/></p>)}
@@ -65,11 +66,12 @@ export default function Parties({ kind, data, today, selected, onSelect }: { kin
       <form className="grid gap-4 text-sm" onSubmit={submit}>
         {modal.kind === 'party' && <AccountFields only={kind} />}
         {modal.kind === 'doc' && <>
-          <label className={label}>{noun} No<input className={field} name="number" maxLength={30} required /></label>
-          <label className={label}>{noun} date<input className={field} name="date" type="date" defaultValue={today} required /></label>
-          <label className={label}>Due date<input className={field} name="due" type="date" defaultValue={today} required /></label>
+          <label className={label}>{noun} No<input className={field} name="number" defaultValue={modal.doc?.number} maxLength={30} required /></label>
+          <label className={label}>{noun} date<input className={field} name="date" type="date" defaultValue={modal.doc?.date ?? today} required /></label>
+          <label className={label}>Due date<input className={field} name="due" type="date" defaultValue={modal.doc?.due ?? today} required /></label>
+          {vendor ? <><BillLines items={data.items} initial={modal.doc?.items} /><label className={label}>Note (optional)<input className={field} name="description" maxLength={240} defaultValue={modal.doc?.description} /></label></> : <>
           <label className={label}>Description<textarea className={`${field} py-2.5`} name="description" maxLength={240} required /></label>
-          <label className={label}>Amount (PKR)<input className={field} name="amount" inputMode="decimal" required /></label></>}
+          <label className={label}>Amount (PKR)<input className={field} name="amount" inputMode="decimal" required /></label></>}</>}
         {modal.kind === 'pay' && <>
           <p>Remaining: <b>{money(due(modal.doc))}</b></p>
           <label className={label}>{vendor ? 'Pay from' : 'Receive in'}<select className={field} name="via" required defaultValue=""><option value="" disabled>Select cash or bank</option>{money_accounts.map(a => <option key={a.id} value={a.id}>{a.category}: {a.name} ({money(totals.get(a.id) ?? 0)})</option>)}</select></label>

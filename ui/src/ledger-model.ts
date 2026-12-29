@@ -2,9 +2,11 @@ export const categories = ['Customer', 'Vendor', 'Cash', 'Bank', 'Other', 'Expen
 export const typeLabel = (c: string) => c === 'Vendor' ? 'Vendor / Supplier' : c
 export type Category = typeof categories[number]
 export type Account = { id: string; name: string; category: Category; opening: number; archived: boolean; head?: string; branch?: string; city?: string; phone?: string; address?: string; company?: string; email?: string }
-export type Doc = { id: string; party: string; number: string; date: string; due: string; description: string; amount: number }
+export type Doc = { id: string; party: string; number: string; date: string; due: string; description: string; amount: number; items?: Line[] }
+export type Item = { id: string; name: string; unit: string; rate: number }
+export type Line = { item: string; name: string; unit: string; qty: number; rate: number }
 export type Entry = { id: string; account: string; date: string; description: string; amount: number; doc?: string; via?: string; ref?: string }
-export type LedgerData = { docs: Doc[]; accounts: Account[]; entries: Entry[] }
+export type LedgerData = { items: Item[]; docs: Doc[]; accounts: Account[]; entries: Entry[] }
 
 export function minorUnits(value: string) {
   if (!/^-?\d{1,9}(\.\d{1,2})?$/.test(value)) return null

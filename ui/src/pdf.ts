@@ -25,6 +25,8 @@ async function build(party: Account, data: LedgerData, docs: Doc[], title: strin
   const noun = party.category === 'Vendor' ? 'Bill' : 'Invoice'
   draw([`${noun} No`, 'Date', 'Due date', 'Description', 'Amount', 'Paid', 'Remaining'],
     docs.map(d => [d.number, prettyDate(d.date), prettyDate(d.due), d.description, money(d.amount), money(paidOn(data, d)), money(d.amount - paidOn(data, d))]))
+  const lines = docs.flatMap(d => (d.items ?? []).map(l => [d.number, l.name, `${l.qty} ${l.unit}`, money(l.rate), money(Math.round(l.qty * l.rate))]))
+  if (lines.length) draw([`${noun} No`, 'Item', 'Quantity', 'Rate', 'Total'], lines)
   const payments = docs.flatMap(d => paymentsFor(data, d).map(e => [d.number, prettyDate(e.date), mode(data, e), money(-e.amount)]))
   draw([`${noun} No`, 'Payment date', 'Payment mode', 'Amount'], payments.length ? payments : [['-', '-', 'No payment yet', '-']])
   const total = docs.reduce((s, d) => s + d.amount, 0), paid = docs.reduce((s, d) => s + paidOn(data, d), 0)
