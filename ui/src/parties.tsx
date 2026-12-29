@@ -4,7 +4,8 @@ import { AccountFields } from './forms'
 import { Dialog } from './dashboard'
 import { field, primary, secondary } from './sign-in'
 import { send } from './api'
-import { printDoc } from './pdf'
+import { printDoc, printStatement } from './pdf'
+import { Actions } from './actions'
 
 type Modal = { kind: 'party' } | { kind: 'doc' } | { kind: 'pay'; doc: Doc }
 const label = 'grid gap-1.5 font-bold'
@@ -37,7 +38,7 @@ export default function Parties({ kind, data, today, selected, onSelect }: { kin
 
   return <div className="grid gap-4">
     <div className="flex flex-wrap gap-2">
-      {party ? <><button className={secondary} onClick={() => onSelect('')}>All {kind.toLowerCase()}s</button><button className={primary} onClick={() => setModal({ kind: 'doc' })}>Add {noun.toLowerCase()}</button></>
+      {party ? <><button className={secondary} onClick={() => onSelect('')}>All {kind.toLowerCase()}s</button><button className={primary} onClick={() => setModal({ kind: 'doc' })}>Add {noun.toLowerCase()}</button><button className={secondary} onClick={() => void printStatement(party, data)}>Statement PDF</button><Actions kind="account" item={party}/></>
         : <button className={primary} onClick={() => setModal({ kind: 'party' })}>Add {kind.toLowerCase()}</button>}
     </div>
     {!party && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{parties.map(a => <button key={a.id} className={`${box} text-left`} onClick={() => onSelect(a.id)}>
@@ -50,12 +51,12 @@ export default function Parties({ kind, data, today, selected, onSelect }: { kin
         const left = due(d), paid = paymentsOf(d)
         const status = left <= 0 ? 'Paid' : paid.length ? 'Partially paid' : d.due < today ? 'Overdue' : 'Unpaid'
         return <section key={d.id} className={box}>
-          <div className="flex flex-wrap justify-between gap-2"><b>{noun} {d.number}</b><span className={`rounded-full px-3 py-1 text-sm font-bold ${left <= 0 ? 'bg-[#e8f0e5] text-[#20563b]' : 'bg-[#f6eddb] text-[#785019]'}`}>{status}</span></div>
+          <div className="flex flex-wrap justify-between gap-2"><b>{noun} {d.number}</b><span className={`rounded-full px-3 py-1 text-sm font-bold ${left <= 0 ? 'bg-[#e8f0e5] text-[#20563b]' : 'bg-[#f6eddb] text-[#785019]'}`}>{status}</span></div><div className="mt-2 flex justify-end"><Actions kind="doc" item={d}/></div>
           <p className="text-sm">{d.description}</p><p className="text-sm text-muted">Date {prettyDate(d.date)} · Due {prettyDate(d.due)}</p>
           <p className="mt-2 font-bold">Amount {money(d.amount)} · Remaining {money(left)}</p>
-          {paid.map((e, i) => <p key={e.id} className="mt-1 flex flex-wrap items-center gap-2 text-sm">{money(-e.amount)} {vendor ? 'paid from' : 'received in'} {nameOf(e.via)} on {prettyDate(e.date)}
-            {!vendor && <button className="font-bold underline" onClick={() => void printDoc(party, d, { entry: e, via: nameOf(e.via), remaining: d.amount + paid.slice(0, i + 1).reduce((s, x) => s + x.amount, 0) })}>Receipt PDF</button>}</p>)}
-          <div className="mt-3 flex flex-wrap gap-2">{left > 0 && <button className={primary} onClick={() => setModal({ kind: 'pay', doc: d })}>{vendor ? 'Pay bill' : 'Receive payment'}</button>}{!vendor && <button className={secondary} onClick={() => void printDoc(party, d)}>Invoice PDF</button>}</div>
+          {paid.map(e => <p key={e.id} className="mt-1 flex flex-wrap items-center gap-2 text-sm">{money(-e.amount)} {vendor ? 'paid from' : 'received in'} {nameOf(e.via)} on {prettyDate(e.date)}
+            {!vendor && <button className="font-bold underline" onClick={() => void printDoc(party, d, data, true)}>Receipt PDF</button>}<Actions kind="entry" item={e}/></p>)}
+          <div className="mt-3 flex flex-wrap gap-2">{left > 0 && <button className={primary} onClick={() => setModal({ kind: 'pay', doc: d })}>{vendor ? 'Pay bill' : 'Receive payment'}</button>}<button className={secondary} onClick={() => void printDoc(party, d, data)}>{noun} PDF</button></div>
         </section>
       })}
       {!data.docs.some(d => d.party === party.id) && <p className="text-muted">No {noun.toLowerCase()}s yet.</p>}

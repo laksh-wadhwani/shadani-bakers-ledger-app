@@ -22,7 +22,12 @@ const sample: State = {
   ],
 }
 export function load(): State {
-  try { return JSON.parse(localStorage.getItem(KEY) || '') } catch { return structuredClone(sample) }
+  try {
+    const s: State = JSON.parse(localStorage.getItem(KEY) || '')
+    // Link the two halves of payments saved by the earlier version
+    s.entries.forEach((e, i) => { const other = s.entries[i + 1]; if (e.via && !e.ref && other) e.ref = other.ref = e.id })
+    return s
+  } catch { return structuredClone(sample) }
 }
 let listener = () => {}
 export const subscribe = (fn: () => void) => { listener = fn }
@@ -33,7 +38,37 @@ export async function send(data: Record<string, unknown>) {
   if (data.action === 'sign-in') s.signedIn = true
   else if (data.action === 'sign-out') s.signedIn = false
   else if (data.action === 'account') s.accounts.push({ id: crypto.randomUUID(), name: text(data.name), category: text(data.category) as Category, opening: minorUnits(text(data.opening) || '0') ?? 0, archived: false, head: text(data.head), branch: text(data.branch), city: text(data.city), phone: text(data.phone), address: text(data.address), company: text(data.company), email: text(data.email) })
-  else if (data.action === 'doc') {
+  else if (data.action === 'update-account') {
+    const x = s.accounts.find(x => x.id === data.id)!, opening = minorUnits(text(data.opening))
+    if (opening === null || opening === undefined || Number.isNaN(opening)) throw new Error('Enter a valid opening balance.')
+    for (const k of ['name', 'company', 'email', 'phone', 'city', 'address', 'branch', 'head'] as const) if (k in data) x[k] = text(data[k])
+    x.opening = opening
+  } else if (data.action === 'delete-account') {
+    if (s.entries.some(e => e.account === data.id || e.via === data.id) || s.docs.some(d => d.party === data.id)) throw new Error('This account has records. Delete its transactions, bills or invoices first, or archive it.')
+    s.accounts = s.accounts.filter(x => x.id !== data.id)
+  } else if (data.action === 'update-doc') {
+    const d = s.docs.find(x => x.id === data.id)!, amount = minorUnits(text(data.amount)), number = text(data.number)
+    const paid = -s.entries.filter(e => e.doc === d.id && e.via).reduce((t, e) => t + e.amount, 0)
+    if (!amount || amount <= 0 || amount < paid) throw new Error('Amount cannot be less than what is already paid.')
+    if (s.docs.some(o => o.id !== d.id && o.party === d.party && o.number === number)) throw new Error('This number is already used.')
+    if (text(data.due) < text(data.date)) throw new Error('Due date cannot be before the date.')
+    Object.assign(d, { number, amount, date: text(data.date), due: text(data.due), description: text(data.description) })
+    s.entries.filter(e => e.doc === d.id && !e.ref && e.account === d.party).forEach(e => Object.assign(e, { date: d.date, amount, description: `${number}: ${d.description}` }))
+  } else if (data.action === 'delete-doc') {
+    s.docs = s.docs.filter(d => d.id !== data.id)
+    s.entries = s.entries.filter(e => e.doc !== data.id)
+  } else if (data.action === 'update-entry' || data.action === 'delete-entry') {
+    const x = s.entries.find(e => e.id === data.id)!
+    const group = s.entries.filter(e => e.id === x.id || (x.ref && e.ref === x.ref))
+    if (data.action === 'delete-entry') s.entries = s.entries.filter(e => !group.includes(e))
+    else {
+      const amount = minorUnits(text(data.amount))
+      if (!amount || amount <= 0) throw new Error('Enter a valid amount.')
+      const d = s.docs.find(d => d.id === x.doc)
+      if (d && amount > d.amount + s.entries.filter(e => e.doc === d.id && e.via && !group.includes(e)).reduce((t, e) => t + e.amount, 0)) throw new Error('Payment is more than the remaining amount.')
+      group.forEach(e => Object.assign(e, { date: text(data.date), description: text(data.description), amount: Math.sign(e.amount) * amount }))
+    }
+  } else if (data.action === 'doc') {
     const amount = minorUnits(text(data.amount)), number = text(data.number), party = text(data.party)
     if (!amount || amount <= 0) throw new Error('Enter a valid amount.')
     if (text(data.due) < text(data.date)) throw new Error('Due date cannot be before the bill or invoice date.')
@@ -48,11 +83,16 @@ export async function send(data: Record<string, unknown>) {
     if (!amount || amount <= 0 || amount > left) throw new Error('Amount must be above zero and not more than the remaining amount.')
     const party = s.accounts.find(x => x.id === d.party)!
     const vendor = party.category === 'Vendor', date = text(data.date)
-    s.entries.push({ id: crypto.randomUUID(), account: party.id, date, description: `Payment for ${d.number} (${via.name})`, amount: -amount, doc: d.id, via: via.id })
-    s.entries.push({ id: crypto.randomUUID(), account: via.id, date, description: `${vendor ? 'Paid to' : 'Received from'} ${party.name}, ${d.number}`, amount: vendor ? -amount : amount, doc: d.id })
+    s.entries.push({ id: crypto.randomUUID(), account: party.id, date, description: `Payment for ${d.number} (${via.name})`, amount: -amount, doc: d.id, via: via.id, ref: `${d.id}-${s.entries.length}` })
+    s.entries.push({ id: crypto.randomUUID(), account: via.id, date, description: `${vendor ? 'Paid to' : 'Received from'} ${party.name}, ${d.number}`, amount: vendor ? -amount : amount, doc: d.id, ref: s.entries[s.entries.length - 1].ref })
   } else if (data.action === 'entry') {
     const amount = minorUnits(text(data.amount)) ?? 0
     s.entries.push({ id: crypto.randomUUID(), account: text(data.account), date: text(data.date), description: text(data.description), amount: data.direction === 'increase' ? amount : -amount })
+    const from = s.accounts.find(x => x.id === data.from), main = s.entries[s.entries.length - 1]
+    if (from) {
+      main.ref = main.id
+      s.entries.push({ ...main, id: crypto.randomUUID(), account: from.id, amount: -main.amount })
+    }
   } else s.accounts.forEach(a => { if (a.id === data.account) a.archived = data.action === 'archive' })
   localStorage.setItem(KEY, JSON.stringify(s))
   listener()

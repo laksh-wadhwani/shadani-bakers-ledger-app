@@ -3,6 +3,7 @@ import { Archive, ArrowDownLeft, ArrowRight, ArrowUpRight, Banknote, BookOpen, C
 import { balances, categories, typeLabel, dateKey, money, prettyDate, type Account, type Entry, type LedgerData } from './ledger-model'
 import { Brand } from './brand'
 import Parties from './parties'
+import { Actions } from './actions'
 import { AccountFields, AccountPicker } from './forms'
 import { field, primary, secondary, send } from './sign-in'
 
@@ -19,21 +20,21 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
     dialog?.showModal()
     return () => dialog?.close()
   }, [])
-  return <dialog ref={ref} aria-labelledby="dialog-title" onCancel={event => { event.preventDefault(); onClose() }} className="m-auto max-h-[90svh] w-[min(92vw,480px)] overflow-auto rounded-2xl border border-line bg-paper p-6 text-ink shadow-2xl backdrop:bg-[#10241cb8]">
+  return <dialog ref={ref} aria-labelledby="dialog-title" onCancel={event => { event.preventDefault(); onClose() }} className="m-auto max-h-[90svh] w-[min(92vw,480px)] overflow-auto rounded-2xl border border-line bg-paper p-6 text-ink shadow-2xl backdrop:bg-[#4a1f1cb8]">
     <div className="mb-5 flex items-center justify-between gap-2"><h2 id="dialog-title" className="font-display text-3xl">{title}</h2><button type="button" className="grid size-11 place-items-center rounded-lg hover:bg-white" onClick={onClose} aria-label="Close dialog"><X size={20}/></button></div>
     {children}
   </dialog>
 }
 
 function Empty({ title, detail }: { title: string; detail: string }) {
-  return <div className="px-6 py-10 text-center"><div className="mx-auto mb-3 grid size-11 place-items-center rounded-full bg-[#eef0e5]"><BookOpen size={19}/></div><p className="font-bold">{title}</p><p className="mx-auto mt-1 max-w-sm text-sm text-muted">{detail}</p></div>
+  return <div className="px-6 py-10 text-center"><div className="mx-auto mb-3 grid size-11 place-items-center rounded-full bg-[#fdeee0]"><BookOpen size={19}/></div><p className="font-bold">{title}</p><p className="mx-auto mt-1 max-w-sm text-sm text-muted">{detail}</p></div>
 }
 
 function EntryTable({ rows, accounts, running }: { rows: Entry[]; accounts: Map<string, Account>; running: Map<string, number> }) {
   if (!rows.length) return <Empty title="No transactions to show" detail="Record a transaction or adjust your filters to see entries here." />
   return <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Transactions table">
-    <table className="w-full min-w-[640px] text-left text-sm"><thead className="border-y border-line bg-[#f7f7f0] text-muted"><tr>{['Date', 'Description', 'Account', 'Change', 'Balance'].map(col => <th key={col} className={`${tableCell} ${['Change','Balance'].includes(col) ? 'text-right' : ''}`} scope="col">{col}</th>)}</tr></thead>
-      <tbody className="divide-y divide-line">{rows.map(row => <tr key={row.id}><td className={`${tableCell} whitespace-nowrap`}>{prettyDate(row.date)}</td><td className={`${tableCell} max-w-xs break-words font-bold`}>{row.description}</td><td className={`${tableCell} max-w-40 break-words text-muted`}>{accounts.get(row.account)?.name ?? 'Unknown account'}</td><td className={`${tableCell} text-right font-bold whitespace-nowrap ${row.amount > 0 ? 'text-[#1f6547]' : 'text-[#8f432a]'}`}>{row.amount > 0 ? '+' : ''}{money(row.amount)}</td><td className={`${tableCell} text-right whitespace-nowrap`}>{money(running.get(row.id) ?? 0)}</td></tr>)}</tbody></table>
+    <table className="w-full min-w-[640px] text-left text-sm"><thead className="border-y border-line bg-[#faf7f5] text-muted"><tr>{['Date', 'Description', 'Account', 'Change', 'Balance'].map(col => <th key={col} className={`${tableCell} ${['Change','Balance'].includes(col) ? 'text-right' : ''}`} scope="col">{col}</th>)}</tr></thead>
+      <tbody className="divide-y divide-line">{rows.map(row => <tr key={row.id}><td className={`${tableCell} whitespace-nowrap`}>{prettyDate(row.date)}</td><td className={`${tableCell} max-w-xs break-words font-bold`}>{row.description}</td><td className={`${tableCell} max-w-40 break-words text-muted`}>{accounts.get(row.account)?.name ?? 'Unknown account'}</td><td className={`${tableCell} text-right font-bold whitespace-nowrap ${row.amount > 0 ? 'text-[#93443f]' : 'text-[#8f432a]'}`}>{row.amount > 0 ? '+' : ''}{money(row.amount)}</td><td className={`${tableCell} text-right whitespace-nowrap`}>{money(running.get(row.id) ?? 0)}</td></tr>)}</tbody></table>
   </div>
 }
 
@@ -94,7 +95,7 @@ export default function Dashboard({ data, today }: { data: LedgerData; today: st
   }
   const accountOptions = (accounts: Account[]) => accounts.map(a => <option key={a.id} value={a.id}>{a.name}{a.archived ? ' (archived)' : ''}</option>)
   return <main className="min-h-svh bg-paper text-ink lg:grid lg:grid-cols-[225px_minmax(0,1fr)]">
-    <aside className="border-b border-line bg-[#efefe5] px-4 py-4 lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col lg:border-r lg:border-b-0 lg:px-4 lg:py-7">
+    <aside className="border-b border-line bg-[#fbf3ee] px-4 py-4 lg:sticky lg:top-0 lg:flex lg:h-svh lg:flex-col lg:border-r lg:border-b-0 lg:px-4 lg:py-7">
       <div className="flex items-center justify-between gap-2"><Brand/><button aria-label="Sign out" disabled={busy} className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-white lg:hidden" onClick={() => void perform({ action: 'sign-out' }, '')}><LogOut size={18}/></button></div>
       <div className="mt-7 hidden px-3 text-xs font-bold tracking-[.17em] text-muted uppercase lg:block">Workspace</div>
       <nav aria-label="Ledger sections" className="mt-3 flex flex-wrap gap-1.5 lg:grid">{nav.map(({ title, icon: Icon }) => <button key={title} aria-current={title === tab ? 'page' : undefined} className={`flex min-h-11 items-center gap-2.5 rounded-lg px-3 text-sm font-bold ${title === tab ? 'bg-forest text-white' : 'text-muted hover:bg-white'}`} onClick={() => navigate(title)}><Icon size={17}/>{title}</button>)}</nav>
@@ -108,12 +109,23 @@ export default function Dashboard({ data, today }: { data: LedgerData; today: st
       {notice && <p role="status" className="mb-4 rounded-lg bg-[#e8f0e5] p-3 text-sm font-semibold text-[#20563b]">{notice}</p>}
       {error && !modal && <p role="alert" className="mb-4 rounded-lg bg-[#f8e7e2] p-3 text-sm text-[#8b3429]">{error}</p>}
       {tab === 'Overview' && <div className="grid gap-6">
+        <section className="rounded-3xl bg-gradient-to-br from-forest via-[#93443f] to-[#c4622d] p-5 text-white shadow-lg sm:p-7">
+          <p className="font-tag text-2xl tracking-wider text-gold">The Perfect and Quality Bakers</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{([['Cash and bank', ['Cash', 'Bank']], ['Payable to vendors', ['Vendor']], ['Receivable from customers', ['Customer']], ['Total expenses', ['Expense']]] as const).map(([title, types]) => <div key={title} className="rounded-2xl bg-white/15 p-4"><p className="text-sm">{title}</p><p className="mt-1 text-2xl font-bold break-words">{money(active.filter(a => (types as readonly string[]).includes(a.category)).reduce((sum, a) => sum + (totals.get(a.id) ?? 0), 0))}</p></div>)}</div>
+        </section>
         {([['Bank accounts and Cash in Hand', ['Cash', 'Bank']], ['Vendors: you have to pay', ['Vendor']], ['Customers: you have to receive', ['Customer']]] as const).map(([heading, types]) => {
           const list = active.filter(a => (types as readonly string[]).includes(a.category))
-          return <section key={heading}><div className="flex flex-wrap justify-between gap-2"><h2 className="font-display text-2xl">{heading}</h2><b className="text-xl">{money(list.reduce((sum, a) => sum + (totals.get(a.id) ?? 0), 0))}</b></div>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{list.map(a => <button key={a.id} className={`${box} p-5 text-left`} onClick={() => { navigate(a.category === 'Vendor' ? 'Vendors' : a.category === 'Customer' ? 'Customers' : 'Transactions'); setAccountId(a.id) }}><span className="block font-bold break-words">{a.name}</span><span className="block text-sm text-muted">{a.company || a.branch || a.category}</span><span className="mt-2 block text-xl font-bold">{money(totals.get(a.id) ?? 0)}</span></button>)}</div>
+          return <section key={heading}><h2 className="flex items-center gap-3 font-display text-2xl"><span aria-hidden="true" className="h-7 w-1.5 rounded-full bg-orange"/>{heading}</h2>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{list.map(a => <button key={a.id} className={`${box} border-t-4 p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${a.category === 'Vendor' ? 'border-t-[#93443f]' : a.category === 'Customer' ? 'border-t-orange' : 'border-t-[#3b3536]'}`} onClick={() => { navigate(a.category === 'Vendor' ? 'Vendors' : a.category === 'Customer' ? 'Customers' : 'Transactions'); setAccountId(a.id) }}><span aria-hidden="true" className="mb-3 grid size-10 place-items-center rounded-full bg-[#fde6d2] font-bold text-[#93443f]">{a.name.charAt(0).toUpperCase()}</span><span className="block font-bold break-words">{a.name}</span><span className="block text-sm text-muted">{a.company || a.branch || a.category}</span><span className="mt-2 block text-xl font-bold">{money(totals.get(a.id) ?? 0)}</span></button>)}</div>
             {!list.length && <p className="mt-2 text-sm text-muted">Nothing added yet.</p>}</section>
         })}
+        {(() => {
+          const list = data.accounts.filter(a => a.category === 'Expense').map(a => ({ a, total: totals.get(a.id) ?? 0, month: data.entries.filter(e => e.account === a.id && e.date.startsWith(today.slice(0, 7))).reduce((s, e) => s + e.amount, 0) })).sort((x, y) => y.total - x.total)
+          const max = Math.max(1, ...list.map(x => x.total))
+          return <section className={`${box} p-5`}><h2 className="font-display text-2xl">Where the money was spent</h2><p className="text-sm text-muted">This month: {money(list.reduce((s, x) => s + x.month, 0))}</p>
+            {list.map(({ a, total, month }) => <div key={a.id} className="mt-4"><div className="flex flex-wrap justify-between gap-2"><span><b>{a.head || a.name}</b> <span className="text-sm text-muted">{a.head ? a.name : ''}</span></span><b>{money(total)}</b></div><div className="mt-1 h-2.5 rounded-full bg-[#fde6d2]"><div className="h-full rounded-full bg-orange" style={{ width: `${Math.max(0, total / max) * 100}%` }}/></div><p className="text-xs text-muted">This month {money(month)}</p></div>)}
+            {!list.length && <p className="mt-2 text-sm text-muted">No expenses yet.</p>}</section>
+        })()}
       </div>}
       {(tab === 'Vendors' || tab === 'Customers') && <Parties key={tab} kind={tab === 'Vendors' ? 'Vendor' : 'Customer'} data={data} today={today} selected={accountId} onSelect={setAccountId}/>}
       {tab === 'Accounts' && <section className={box}>
@@ -125,6 +137,7 @@ export default function Dashboard({ data, today }: { data: LedgerData; today: st
         {accountRows.length ? <ul className="divide-y divide-line border-t border-line">{accountRows.map(a => <li className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5" key={a.id}>
           <button className="min-h-11 min-w-0 flex-1 text-left" onClick={() => { navigate('Transactions'); setAccountId(a.id) }}><span className="block font-bold break-words">{a.name}</span><span className="block text-sm text-muted">{[typeLabel(a.category), a.head, a.branch, a.city, a.phone, a.address].filter(Boolean).join(' · ')} · Opening {money(a.opening)}</span></button>
           <span className="text-sm font-bold">{money(totals.get(a.id) ?? 0)}</span>
+          <Actions kind="account" item={a}/>
           <button disabled={busy} className="grid size-11 place-items-center rounded-lg text-muted hover:bg-paper" aria-label={`${a.archived ? 'Restore' : 'Archive'} ${a.name}`} onClick={() => a.archived ? void perform({ action: 'restore', account: a.id }, 'Account restored.') : open({ kind: 'archive', account: a })}>{a.archived ? <RotateCcw size={18}/> : <Archive size={18}/>}</button>
         </li>)}</ul> : <Empty title={archived ? 'No archived accounts' : 'No accounts to show'} detail="Add your first account or adjust the search and account type filters."/>}
       </section>}
@@ -133,8 +146,8 @@ export default function Dashboard({ data, today }: { data: LedgerData; today: st
         <label className="grid gap-1.5 text-sm font-bold">Account<select className={field} value={accountId} onChange={e => setAccountId(e.target.value)}><option value="">All accounts</option>{accountOptions(data.accounts)}</select></label>
         <label className="grid gap-1.5 text-sm font-bold">From<input className={field} type="date" value={start} max={end || undefined} onChange={e => setStart(e.target.value)}/></label>
         <label className="grid gap-1.5 text-sm font-bold">To<input className={field} type="date" value={end} min={start || undefined} onChange={e => setEnd(e.target.value)}/></label>
-      </div><EntryTable rows={entries} accounts={accountMap} running={running}/></section>}
-      {tab === 'Reports' && <section className={`${box} p-5 sm:p-7`}><div className="mb-5 flex items-center gap-3"><div className="grid size-11 place-items-center rounded-lg bg-[#eef0e5]"><Download size={19}/></div><div><h2 className="font-display text-2xl">Ledger statement</h2><p className="mt-1 text-sm text-muted">{reports.length} {reports.length === 1 ? 'transaction' : 'transactions'} across {reportAccounts.length} {reportAccounts.length === 1 ? 'account' : 'accounts'}</p></div></div>
+      </div><ul className="divide-y divide-line border-t border-line">{entries.map(e => <li key={e.id} className="flex flex-wrap items-center gap-3 px-4 py-3"><span className="min-w-0 flex-1"><span className="block font-bold break-words">{accountMap.get(e.account)?.name}</span><span className="block text-sm text-muted break-words">{e.date} · {e.description}</span></span><span className="text-right text-sm"><b className="block">{money(e.amount)}</b><span className="text-muted">Balance {money(running.get(e.id) ?? 0)}</span></span>{e.doc && !e.ref ? <span className="text-xs text-muted">Edit from its bill/invoice</span> : <Actions kind="entry" item={e}/>}</li>)}</ul>{!entries.length && <p className="p-4 text-muted">No transactions found.</p>}</section>}
+      {tab === 'Reports' && <section className={`${box} p-5 sm:p-7`}><div className="mb-5 flex items-center gap-3"><div className="grid size-11 place-items-center rounded-lg bg-[#fdeee0]"><Download size={19}/></div><div><h2 className="font-display text-2xl">Ledger statement</h2><p className="mt-1 text-sm text-muted">{reports.length} {reports.length === 1 ? 'transaction' : 'transactions'} across {reportAccounts.length} {reportAccounts.length === 1 ? 'account' : 'accounts'}</p></div></div>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="grid gap-1.5 text-sm font-bold">Account<select className={field} value={reportAccount} onChange={e => setReportAccount(e.target.value)}><option value="">All accounts</option>{accountOptions(data.accounts)}</select></label>
           <label className="grid gap-1.5 text-sm font-bold">From<input className={field} type="date" value={reportStart} max={reportEnd || undefined} onChange={e => setReportStart(e.target.value)}/></label>

@@ -1,19 +1,21 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Bebas+Neue&display=swap');
 @import "tailwindcss";
 
 @theme {
   --font-sans: "DM Sans", Arial, sans-serif;
   --font-display: "Playfair Display", Georgia, serif;
-  --color-paper: #f8f6ef;
-  --color-ink: #1a3429;
-  --color-muted: #526358;
-  --color-line: #dcded3;
-  --color-forest: #18382c;
-  --color-gold: #edc987;
+  --color-paper: #f7f7f7;
+  --color-ink: #3b3536;
+  --color-muted: #6d6264;
+  --color-line: #eaded8;
+  --color-forest: #6e2f2b;
+  --color-orange: #f48632;
+  --font-tag: "Bebas Neue", Impact, sans-serif;
+  --color-gold: #ffb477;
 }
 
 @layer base {
-  :focus-visible { outline: 2px solid #8a5620; outline-offset: 3px; }
+  :focus-visible { outline: 2px solid #b85a12; outline-offset: 3px; }
   button:not(:disabled) { cursor: pointer; }
 }
 

@@ -31,6 +31,7 @@ export function AccountPicker({ accounts, initial }: { accounts: Account[]; init
   const list = accounts.filter(a => a.category === type)
   return <>
     <label className={label}>Type<select className={field} value={type} onChange={e => setType(e.target.value)} required><option value="" disabled>Select type</option>{options}</select></label>
+    {type === 'Expense' && <label className={label}>Paid from<select className={field} name="from" defaultValue="" required><option value="" disabled>Select cash or bank</option>{accounts.filter(a => a.category === 'Cash' || a.category === 'Bank').map(a => <option key={a.id} value={a.id}>{a.category}: {a.name}</option>)}</select></label>}
     <label className={label}>Account<select key={type} className={field} name="account" defaultValue={start?.category === type ? initial : ''} disabled={!type} required><option value="" disabled>{type && !list.length ? 'No accounts of this type yet' : 'Select account'}</option>{list.map(a => <option key={a.id} value={a.id}>{a.name}{a.head ? ` (${a.head})` : a.branch ? ` (${a.branch})` : ''}</option>)}</select></label>
   </>
 }
