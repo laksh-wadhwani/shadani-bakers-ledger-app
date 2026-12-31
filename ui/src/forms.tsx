@@ -3,7 +3,7 @@ import { categories, typeLabel, type Account, type Category } from './ledger-mod
 import { field } from './sign-in'
 
 const label = 'grid gap-1.5 font-bold'
-const options = categories.map(c => <option key={c} value={c}>{typeLabel(c)}</option>)
+const options = categories.filter(c => c !== 'General').map(c => <option key={c} value={c}>{typeLabel(c)}</option>)
 
 export function AccountFields({ only }: { only?: Category }) {
   const [type, setType] = useState<Category>(only ?? 'Customer')

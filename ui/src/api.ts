@@ -1,27 +1,13 @@
+import { debitNormal, groupOf } from './accounting'
+import { seed } from './seed'
 // Temporary stand-in for your backend. Replace load() and send() with real API calls.
 // Money is stored in paisa (integer), as in the original project.
 import { dateKey, minorUnits, type Line, type LedgerData, type Category } from './ledger-model'
 
-const KEY = 'shadani-ui-3'
+const KEY = 'shadani-demo-1'
 type State = LedgerData & { signedIn: boolean }
 const today = dateKey(new Date())
-const sample: State = {
-  signedIn: false,
-  docs: [],
-  items: [],
-  accounts: [
-    { id: 'c1', name: 'Cash in Hand', category: 'Cash', opening: 5000000, archived: false },
-    { id: 'a1', name: 'Ali General Store', category: 'Customer', opening: 1500000, archived: false },
-    { id: 'a2', name: 'Karachi Flour Mills', category: 'Vendor', opening: 4200000, archived: false },
-    { id: 'a3', name: 'Main Bank Account', category: 'Bank', opening: 25000000, archived: false, branch: 'Saddar' },
-    { id: 'a4', name: 'Second Bank Account', category: 'Bank', opening: 7500000, archived: false, branch: 'Clifton' },
-    { id: 'a5', name: 'Electricity', category: 'Expense', opening: 0, archived: false, head: 'Utilities' },
-  ],
-  entries: [
-    { id: 'e1', account: 'a1', date: today, description: 'Bread and rusk supply', amount: 450000 },
-    { id: 'e2', account: 'a2', date: today, description: 'Flour payment', amount: -1000000 },
-  ],
-}
+const sample: State = { signedIn: false, accounts: [], entries: [], docs: [], items: [] }
 export function load(): State {
   try {
     const s: State = JSON.parse(localStorage.getItem(KEY) || '')
@@ -36,6 +22,8 @@ export const subscribe = (fn: () => void) => { listener = fn }
 
 export async function send(data: Record<string, unknown>) {
   const s = load()
+  const funds = (x: State, id: string) => x.accounts.find(a => a.id === id)!.opening + x.entries.filter(e => e.account === id).reduce((t, e) => t + e.amount, 0)
+  const before = structuredClone(s)
   const text = (v: unknown) => String(v ?? '').trim()
   let items: Line[] | undefined
   if (data.lines !== undefined) {
@@ -57,7 +45,7 @@ export async function send(data: Record<string, unknown>) {
     s.items = s.items.filter(i => i.id !== data.id)
   } else if (data.action === 'sign-in') s.signedIn = true
   else if (data.action === 'sign-out') s.signedIn = false
-  else if (data.action === 'account') s.accounts.push({ id: crypto.randomUUID(), name: text(data.name), category: text(data.category) as Category, opening: minorUnits(text(data.opening) || '0') ?? 0, archived: false, head: text(data.head), branch: text(data.branch), city: text(data.city), phone: text(data.phone), address: text(data.address), company: text(data.company), email: text(data.email) })
+  else if (data.action === 'account') s.accounts.push({ id: crypto.randomUUID(), name: text(data.name), category: text(data.category) as Category, opening: minorUnits(text(data.opening) || '0') ?? 0, archived: false, head: text(data.head), branch: text(data.branch), city: text(data.city), phone: text(data.phone), address: text(data.address), company: text(data.company), email: text(data.email), group: text(data.group) })
   else if (data.action === 'update-account') {
     const x = s.accounts.find(x => x.id === data.id)!, opening = minorUnits(text(data.opening))
     if (opening === null || opening === undefined || Number.isNaN(opening)) throw new Error('Enter a valid opening balance.')
@@ -88,6 +76,17 @@ export async function send(data: Record<string, unknown>) {
       if (d && amount > d.amount + s.entries.filter(e => e.doc === d.id && e.via && !group.includes(e)).reduce((t, e) => t + e.amount, 0)) throw new Error('Payment is more than the remaining amount.')
       group.forEach(e => Object.assign(e, { date: text(data.date), description: text(data.description), amount: Math.sign(e.amount) * amount }))
     }
+  } else if (data.action === 'journal') {
+    const lines = (data.journalLines as { account: string; debit?: unknown; credit?: unknown }[]).map(l => ({ account: l.account, debit: Math.round((Number(l.debit) || 0) * 100), credit: Math.round((Number(l.credit) || 0) * 100) }))
+    const dr = lines.reduce((t, l) => t + l.debit, 0), cr = lines.reduce((t, l) => t + l.credit, 0)
+    if (lines.length < 2 || !dr || dr !== cr || lines.some(l => !l.account || l.debit < 0 || l.credit < 0 || !(l.debit + l.credit))) throw new Error('Each line needs an account and amount, and debit must equal credit.')
+    const id = `JV-${String(1 + Math.max(0, ...s.entries.map(e => Number(e.journal?.slice(3) ?? 0)))).padStart(3, '0')}`
+    for (const l of lines) {
+      const normal = debitNormal(groupOf(s.accounts.find(a => a.id === l.account)!))
+      s.entries.push({ id: crypto.randomUUID(), account: l.account, date: text(data.date), description: text(data.description), amount: (l.debit - l.credit) * (normal ? 1 : -1), ref: id, journal: id })
+    }
+  } else if (data.action === 'delete-journal') {
+    s.entries = s.entries.filter(e => e.journal !== data.id)
   } else if (data.action === 'doc') {
     const amount = minorUnits(text(data.amount)), number = text(data.number), party = text(data.party)
     if (!amount || amount <= 0) throw new Error('Enter a valid amount.')
@@ -115,6 +114,22 @@ export async function send(data: Record<string, unknown>) {
       s.entries.push({ ...main, id: crypto.randomUUID(), account: from.id, amount: -main.amount })
     }
   } else s.accounts.forEach(a => { if (a.id === data.account) a.archived = data.action === 'archive' })
+  // Cash and bank can never go below zero
+  for (const a of s.accounts.filter(a => a.category === 'Cash' || a.category === 'Bank')) {
+    const had = before.accounts.some(o => o.id === a.id) ? funds(before, a.id) : 0
+    if (funds(s, a.id) < 0 && funds(s, a.id) < had) throw new Error(`Not enough balance in ${a.name}. Available: PKR ${(had / 100).toLocaleString('en-PK')}`)
+  }
   localStorage.setItem(KEY, JSON.stringify(s))
   listener()
+}
+
+export async function loadDemo() {
+  if (localStorage.getItem(KEY)) return
+  const day = (ago: number) => dateKey(new Date(Date.now() - ago * 86400_000))
+  const pay = await seed(send, name => load().accounts.find(a => a.name === name)!.id, day)
+  const doc = (n: string) => load().docs.find(d => d.number === n)!.id
+  await pay('KFM-101', 'Meezan Bank', 18, 90000, doc)
+  await pay('SST-55', 'Cash in Hand', 5, 20000, doc)
+  await pay('INV-001', 'Meezan Bank', 11, 185000, doc)
+  await pay('INV-002', 'Cash in Hand', 1, 50000, doc)
 }

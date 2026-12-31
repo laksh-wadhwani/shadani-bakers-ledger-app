@@ -40,13 +40,13 @@ export function BillLines({ items, initial = [] }: { items: Item[]; initial?: Li
   const total = lines.reduce((s, l) => s + Math.round((Number(l.qty) || 0) * Math.round((Number(l.rate) || 0) * 100)), 0)
   return <div className="grid gap-3">
     <div className="relative" onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }} onKeyDown={e => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false) } }}>
-  <label className={label}>Which item did you buy?<input className={field} value={search} placeholder="Select or type item name" autoComplete="off" aria-expanded={open} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onChange={e => { setSearch(e.target.value); setOpen(true); setAdding(false) }} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} /></label>
-  {open && <div className="absolute inset-x-0 top-full z-20 mt-1 max-h-60 overflow-y-auto rounded-xl border border-line bg-white shadow-lg">
-    {found.map(i => <button type="button" key={i.id} className="flex w-full justify-between gap-3 border-b border-line px-3 py-2.5 text-left hover:bg-[#fde6d2] focus:bg-[#fde6d2]" onMouseDown={e => e.preventDefault()} onClick={() => { add(i); setOpen(false) }}><span className="font-bold">{i.name}</span><span className="text-muted">{money(i.rate)}/{i.unit}</span></button>)}
-    {!found.length && <p className="px-3 py-2.5 text-muted">{search ? `“${search}” is not in your items.` : 'No items yet.'}</p>}
-    <button type="button" className="sticky bottom-0 w-full bg-white px-3 py-2.5 text-left font-bold text-[#93443f]" onMouseDown={e => e.preventDefault()} onClick={() => { setAdding(true); setOpen(false) }}>+ Add new item</button>
-  </div>}
-</div>
+      <label className={label}>Which item did you buy?<input className={field} value={search} placeholder="Select or type item name" autoComplete="off" aria-expanded={open} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onChange={e => { setSearch(e.target.value); setOpen(true); setAdding(false) }} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault() }} /></label>
+      {open && <div className="absolute inset-x-0 top-full z-20 mt-1 max-h-60 overflow-y-auto rounded-xl border border-line bg-white shadow-lg">
+        {found.map(i => <button type="button" key={i.id} className="flex w-full justify-between gap-3 border-b border-line px-3 py-2.5 text-left hover:bg-[#fde6d2] focus:bg-[#fde6d2]" onMouseDown={e => e.preventDefault()} onClick={() => { add(i); setOpen(false) }}><span className="font-bold">{i.name}</span><span className="text-muted">{money(i.rate)}/{i.unit}</span></button>)}
+        {!found.length && <p className="px-3 py-2.5 text-muted">{search ? `“${search}” is not in your items.` : 'No items yet.'}</p>}
+        <button type="button" className="sticky bottom-0 w-full bg-white px-3 py-2.5 text-left font-bold text-[#93443f]" onMouseDown={e => e.preventDefault()} onClick={() => { setAdding(true); setOpen(false) }}>+ Add new item</button>
+      </div>}
+    </div>
     {adding && <ItemEditor name={search} onDone={id => { setAdding(false); if (id) setPicked(id) }} />}
     {lines.map((l, n) => <div key={n} className="grid grid-cols-2 gap-2 rounded-xl border border-line p-3">
       <b className="col-span-2 flex justify-between">{l.name}<button type="button" className="underline" onClick={() => setLines(lines.filter((_, k) => k !== n))}>Remove</button></b>

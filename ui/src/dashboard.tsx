@@ -4,11 +4,13 @@ import { balances, categories, typeLabel, dateKey, money, prettyDate, type Accou
 import { Brand } from './brand'
 import Parties from './parties'
 import Items from './items'
+import { Chart, Journal, Statements } from './books'
+import { groupOf } from './accounting'
 import { Actions } from './actions'
 import { AccountFields, AccountPicker } from './forms'
 import { field, primary, secondary, send } from './sign-in'
 
-const nav = [{ title: 'Overview', icon: LayoutDashboard }, { title: 'Vendors', icon: Wallet }, { title: 'Customers', icon: Wallet }, { title: 'Items', icon: Wallet }, { title: 'Accounts', icon: Wallet }, { title: 'Transactions', icon: List }, { title: 'Reports', icon: FileText }] as const
+const nav = [{ title: 'Overview', icon: LayoutDashboard }, { title: 'Vendors', icon: Wallet }, { title: 'Customers', icon: Wallet }, { title: 'Items', icon: Wallet }, { title: 'Chart of Accounts', icon: Wallet }, { title: 'Journal Entries', icon: Wallet }, { title: 'Statements', icon: Wallet }, { title: 'Accounts', icon: Wallet }, { title: 'Transactions', icon: List }, { title: 'Reports', icon: FileText }] as const
 type Tab = typeof nav[number]['title']
 type Modal = { kind: 'account' | 'entry' } | { kind: 'archive'; account: Account }
 const box = 'min-w-0 rounded-2xl border border-line bg-white'
@@ -104,7 +106,7 @@ export default function Dashboard({ data, today }: { data: LedgerData; today: st
     </aside>
     <div className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-8 sm:py-8 lg:px-10">
       <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
-        <div><div className="mb-3 flex items-center gap-2 text-sm font-bold text-muted"><CalendarDays size={16}/>{prettyDate(today)}</div><h1 className="font-display text-[clamp(36px,4vw,56px)] leading-tight tracking-[-.035em]">{title}</h1><p className="mt-2 text-base text-muted">{{ Overview: 'Live cash, bank, vendor and customer balances.', Vendors: 'Vendors, their bills and payments.', Items: 'Your items, their rates and monthly purchases.', Customers: 'Customers, their invoices and receipts.', Accounts: 'Manage customers, vendors, banks, expenses, and other accounts.', Transactions: 'Review entries and running balances by account.', Reports: 'Prepare a branded statement to share with your partners.' }[tab]}</p></div>
+        <div><div className="mb-3 flex items-center gap-2 text-sm font-bold text-muted"><CalendarDays size={16}/>{prettyDate(today)}</div><h1 className="font-display text-[clamp(36px,4vw,56px)] leading-tight tracking-[-.035em]">{title}</h1><p className="mt-2 text-base text-muted">{{ Overview: 'Live cash, bank, vendor and customer balances.', Vendors: 'Vendors, their bills and payments.', Items: 'Your items, their rates and monthly purchases.', 'Chart of Accounts': 'All accounts under their main heads.', 'Journal Entries': 'Post balanced debit and credit entries.', Statements: 'Trial balance, income statement and balance sheet.', Customers: 'Customers, their invoices and receipts.', Accounts: 'Manage customers, vendors, banks, expenses, and other accounts.', Transactions: 'Review entries and running balances by account.', Reports: 'Prepare a branded statement to share with your partners.' }[tab]}</p></div>
         {(tab === 'Accounts' || tab === 'Transactions') && <button className={primary} onClick={() => open({ kind: tab === 'Accounts' || !active.length ? 'account' : 'entry' })}><Plus size={18}/>{tab === 'Accounts' || !active.length ? 'Add account' : 'New transaction'}</button>}
       </header>
       {notice && <p role="status" className="mb-4 rounded-lg bg-[#e8f0e5] p-3 text-sm font-semibold text-[#20563b]">{notice}</p>}
@@ -112,7 +114,7 @@ export default function Dashboard({ data, today }: { data: LedgerData; today: st
       {tab === 'Overview' && <div className="grid gap-6">
         <section className="rounded-3xl bg-gradient-to-br from-forest via-[#93443f] to-[#c4622d] p-5 text-white shadow-lg sm:p-7">
           <p className="font-tag text-2xl tracking-wider text-gold">The Perfect and Quality Bakers</p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{([['Cash and bank', ['Cash', 'Bank']], ['Payable to vendors', ['Vendor']], ['Receivable from customers', ['Customer']], ['Total expenses', ['Expense']]] as const).map(([title, types]) => <div key={title} className="rounded-2xl bg-white/15 p-4"><p className="text-sm">{title}</p><p className="mt-1 text-2xl font-bold break-words">{money(active.filter(a => (types as readonly string[]).includes(a.category)).reduce((sum, a) => sum + (totals.get(a.id) ?? 0), 0))}</p></div>)}</div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{([['Cash and bank', ['Cash', 'Bank']], ['Payable to vendors', ['Vendor']], ['Receivable from customers', ['Customer']], ['Total expenses', ['Expense']]] as const).map(([title, types]) => <div key={title} className="rounded-2xl bg-white/15 p-4"><p className="text-sm">{title}</p><p className="mt-1 text-2xl font-bold break-words">{money(active.filter(a => (types as readonly string[]).includes(groupOf(a) === 'Expense' ? 'Expense' : a.category)).reduce((sum, a) => sum + (totals.get(a.id) ?? 0), 0))}</p></div>)}</div>
         </section>
         {([['Bank accounts and Cash in Hand', ['Cash', 'Bank']], ['Vendors: you have to pay', ['Vendor']], ['Customers: you have to receive', ['Customer']]] as const).map(([heading, types]) => {
           const list = active.filter(a => (types as readonly string[]).includes(a.category))
@@ -121,13 +123,16 @@ export default function Dashboard({ data, today }: { data: LedgerData; today: st
             {!list.length && <p className="mt-2 text-sm text-muted">Nothing added yet.</p>}</section>
         })}
         {(() => {
-          const list = data.accounts.filter(a => a.category === 'Expense').map(a => ({ a, total: totals.get(a.id) ?? 0, month: data.entries.filter(e => e.account === a.id && e.date.startsWith(today.slice(0, 7))).reduce((s, e) => s + e.amount, 0) })).sort((x, y) => y.total - x.total)
+          const list = data.accounts.filter(a => groupOf(a) === 'Expense').map(a => ({ a, total: totals.get(a.id) ?? 0, month: data.entries.filter(e => e.account === a.id && e.date.startsWith(today.slice(0, 7))).reduce((s, e) => s + e.amount, 0) })).sort((x, y) => y.total - x.total)
           const max = Math.max(1, ...list.map(x => x.total))
           return <section className={`${box} p-5`}><h2 className="font-display text-2xl">Where the money was spent</h2><p className="text-sm text-muted">This month: {money(list.reduce((s, x) => s + x.month, 0))}</p>
             {list.map(({ a, total, month }) => <div key={a.id} className="mt-4"><div className="flex flex-wrap justify-between gap-2"><span><b>{a.head || a.name}</b> <span className="text-sm text-muted">{a.head ? a.name : ''}</span></span><b>{money(total)}</b></div><div className="mt-1 h-2.5 rounded-full bg-[#fde6d2]"><div className="h-full rounded-full bg-orange" style={{ width: `${Math.max(0, total / max) * 100}%` }}/></div><p className="text-xs text-muted">This month {money(month)}</p></div>)}
             {!list.length && <p className="mt-2 text-sm text-muted">No expenses yet.</p>}</section>
         })()}
       </div>}
+      {tab === 'Chart of Accounts' && <Chart data={data}/>}
+      {tab === 'Journal Entries' && <Journal data={data} today={today}/>}
+      {tab === 'Statements' && <Statements data={data} today={today}/>}
       {tab === 'Items' && <Items data={data} today={today}/>}
       {(tab === 'Vendors' || tab === 'Customers') && <Parties key={tab} kind={tab === 'Vendors' ? 'Vendor' : 'Customer'} data={data} today={today} selected={accountId} onSelect={setAccountId}/>}
       {tab === 'Accounts' && <section className={box}>
@@ -148,7 +153,7 @@ export default function Dashboard({ data, today }: { data: LedgerData; today: st
         <label className="grid gap-1.5 text-sm font-bold">Account<select className={field} value={accountId} onChange={e => setAccountId(e.target.value)}><option value="">All accounts</option>{accountOptions(data.accounts)}</select></label>
         <label className="grid gap-1.5 text-sm font-bold">From<input className={field} type="date" value={start} max={end || undefined} onChange={e => setStart(e.target.value)}/></label>
         <label className="grid gap-1.5 text-sm font-bold">To<input className={field} type="date" value={end} min={start || undefined} onChange={e => setEnd(e.target.value)}/></label>
-      </div><ul className="divide-y divide-line border-t border-line">{entries.map(e => <li key={e.id} className="flex flex-wrap items-center gap-3 px-4 py-3"><span className="min-w-0 flex-1"><span className="block font-bold break-words">{accountMap.get(e.account)?.name}</span><span className="block text-sm text-muted break-words">{e.date} · {e.description}</span></span><span className="text-right text-sm"><b className="block">{money(e.amount)}</b><span className="text-muted">Balance {money(running.get(e.id) ?? 0)}</span></span>{e.doc && !e.ref ? <span className="text-xs text-muted">Edit from its bill/invoice</span> : <Actions kind="entry" item={e}/>}</li>)}</ul>{!entries.length && <p className="p-4 text-muted">No transactions found.</p>}</section>}
+      </div><ul className="divide-y divide-line border-t border-line">{entries.map(e => <li key={e.id} className="flex flex-wrap items-center gap-3 px-4 py-3"><span className="min-w-0 flex-1"><span className="block font-bold break-words">{accountMap.get(e.account)?.name}</span><span className="block text-sm text-muted break-words">{e.date} · {e.description}</span></span><span className="text-right text-sm"><b className="block">{money(e.amount)}</b><span className="text-muted">Balance {money(running.get(e.id) ?? 0)}</span></span>{e.journal || (e.doc && !e.ref) ? <span className="text-xs text-muted">Edit from its source</span> : <Actions kind="entry" item={e}/>}</li>)}</ul>{!entries.length && <p className="p-4 text-muted">No transactions found.</p>}</section>}
       {tab === 'Reports' && <section className={`${box} p-5 sm:p-7`}><div className="mb-5 flex items-center gap-3"><div className="grid size-11 place-items-center rounded-lg bg-[#fdeee0]"><Download size={19}/></div><div><h2 className="font-display text-2xl">Ledger statement</h2><p className="mt-1 text-sm text-muted">{reports.length} {reports.length === 1 ? 'transaction' : 'transactions'} across {reportAccounts.length} {reportAccounts.length === 1 ? 'account' : 'accounts'}</p></div></div>
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="grid gap-1.5 text-sm font-bold">Account<select className={field} value={reportAccount} onChange={e => setReportAccount(e.target.value)}><option value="">All accounts</option>{accountOptions(data.accounts)}</select></label>

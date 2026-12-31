@@ -1,11 +1,11 @@
-export const categories = ['Customer', 'Vendor', 'Cash', 'Bank', 'Other', 'Expense'] as const
+export const categories = ['Customer', 'Vendor', 'Cash', 'Bank', 'Other', 'Expense', 'General'] as const
 export const typeLabel = (c: string) => c === 'Vendor' ? 'Vendor / Supplier' : c
 export type Category = typeof categories[number]
-export type Account = { id: string; name: string; category: Category; opening: number; archived: boolean; head?: string; branch?: string; city?: string; phone?: string; address?: string; company?: string; email?: string }
+export type Account = { id: string; name: string; category: Category; opening: number; archived: boolean; head?: string; branch?: string; city?: string; phone?: string; address?: string; company?: string; email?: string; group?: string }
 export type Doc = { id: string; party: string; number: string; date: string; due: string; description: string; amount: number; items?: Line[] }
 export type Item = { id: string; name: string; unit: string; rate: number }
 export type Line = { item: string; name: string; unit: string; qty: number; rate: number }
-export type Entry = { id: string; account: string; date: string; description: string; amount: number; doc?: string; via?: string; ref?: string }
+export type Entry = { id: string; account: string; date: string; description: string; amount: number; doc?: string; via?: string; ref?: string; journal?: string }
 export type LedgerData = { items: Item[]; docs: Doc[]; accounts: Account[]; entries: Entry[] }
 
 export function minorUnits(value: string) {
